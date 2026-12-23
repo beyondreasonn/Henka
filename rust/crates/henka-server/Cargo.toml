@@ -1,0 +1,15 @@
+[package]
+name = "henka-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Self-hosted, std-only HTTP front end for optional online Henka conversions"
+
+[[bin]]
+name = "henka-server"
+path = "src/main.rs"
+
+[dependencies]
+henka-core = { path = "../henka-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

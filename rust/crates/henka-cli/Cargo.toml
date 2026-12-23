@@ -1,0 +1,15 @@
+[package]
+name = "henka-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Host-side command-line harness for the Henka Rust core"
+
+[[bin]]
+name = "henka"
+path = "src/main.rs"
+
+[dependencies]
+henka-core = { path = "../henka-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

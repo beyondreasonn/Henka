@@ -1,0 +1,5 @@
+Henka notes
+===========
+
+A plain text file with <angle brackets> & ampersands.
+Second line.

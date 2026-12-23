@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Share/open exposes only Henka's own cache subtree, never arbitrary app files. -->
+    <cache-path name="henka_cache" path="henka/" />
+</paths>
