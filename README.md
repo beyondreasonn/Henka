@@ -64,7 +64,7 @@ flutter_app/   Android app (Dart UI, Kotlin platform host, assets)
 rust/          Conversion core, Android JNI facade, CLI and optional online server
 scripts/       Build, sound generation and host verification helpers
 licenses/      Bundled sound cue license and manifest
-docs/final/    Development report, verification, install guide and release guide
+docs/          GitHub Pages download site
 ```
 
 ## License
