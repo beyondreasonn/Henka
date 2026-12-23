@@ -23,9 +23,11 @@ Also included:
 
 ## Install
 
-Download the latest arm64 release APK from the project's releases page or the delivery link you were given, then open it on the phone and allow installs from that app when prompted. Android 8.0 or newer is required. The current APK is signed with the Android debug key for direct sideloading.
+Join the Discord server to download the latest APK and release files:
 
-Step-by-step phone instructions, checksum verification and troubleshooting are in [`docs/final/INSTALL.md`](docs/final/INSTALL.md).
+**https://discord.gg/kX3cKHHhj**
+
+Android 8.0 or newer is required. The current APK is signed with the Android debug key for direct sideloading.
 
 ## Privacy
 
