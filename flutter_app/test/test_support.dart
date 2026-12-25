@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:henka/core/rust_core.dart';
+import 'package:henka/core/update_service.dart';
 import 'package:henka/models.dart';
 import 'package:henka/platform/platform_bridge.dart';
 import 'package:henka/state/app_controller.dart';
@@ -207,6 +208,9 @@ class FakePlatform {
   bool shareOk = true;
   bool openOk = true;
   bool openSavedOk = true;
+  bool openUrlOk = true;
+  PlatformException? openUrlError;
+  final List<String> openedUrls = [];
   int _stageCounter = 0;
 
   static const MethodChannel _channel = MethodChannel('henka/platform');
@@ -365,6 +369,11 @@ class FakePlatform {
       case 'openSavedUri':
         openRequests.add({'method': call.method, ...args});
         return openSavedOk;
+      case 'openUrl':
+        final url = (args['url'] ?? '').toString();
+        openedUrls.add(url);
+        if (openUrlError != null) throw openUrlError!;
+        return openUrlOk;
       case 'feedback':
         return null;
       default:
@@ -458,6 +467,7 @@ Future<ControllerHarness> makeController({
   bool init = true,
   PlatformBridge? platformBridgeOverride,
   RustCore? coreOverride,
+  UpdateService? updateService,
 }) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   // The test binding normally replaces HttpClient with a stub that returns HTTP 400.
@@ -476,6 +486,7 @@ Future<ControllerHarness> makeController({
     platform: bridge,
     onlineClientBuilder: onlineClientBuilder,
     allowInsecureLoopback: allowInsecureLoopback,
+    updateService: updateService,
   );
   final harness = ControllerHarness(controller, platform, core, root);
   if (init) await controller.init();
@@ -501,7 +512,7 @@ Future<Map<String, dynamic>> planAndMakeJob({
     pages: detected.pages,
     operation: operation ?? (outputFormat == 'extract' ? 'extract' : null),
   ));
-  final base = FormatCatalog.baseName(inputPath.split('/').last);
+  final base = core.baseNameSync(inputPath.split('/').last);
   final ext = plan.outputExtension.isNotEmpty ? plan.outputExtension : outputFormat;
   final job = ConvertJob(
     id: id ?? newId('job'),
@@ -516,7 +527,7 @@ Future<Map<String, dynamic>> planAndMakeJob({
     outputExtension: plan.outputExtension,
     outputName: outputFormat == 'extract'
         ? 'extracted_$base'
-        : FormatCatalog.suggestedOutputName(inputPath.split('/').last, outputFormat, ext),
+        : core.suggestedOutputNameSync(inputName: inputPath.split('/').last, outputFormat: outputFormat, extension: ext),
     animated: detected.animated,
     pages: detected.pages,
     settings: settings,

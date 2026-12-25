@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- INTERNET is used only when the user explicitly enables online processing and confirms
-         an individual upload to their own HTTPS endpoint. No cleartext traffic is permitted. -->
+    <!-- INTERNET is used for optional online processing and for update checks that the user
+         explicitly starts. No cleartext traffic is permitted. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only for optional light haptic cues; can be turned off in Settings and respects system settings. -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -47,6 +47,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

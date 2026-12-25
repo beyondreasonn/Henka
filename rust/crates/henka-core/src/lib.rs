@@ -6,9 +6,12 @@ pub mod formats;
 pub mod image;
 pub mod media;
 pub mod model;
+pub mod naming;
 pub mod planner;
 pub mod progress;
 pub mod safe_path;
+pub mod store;
+pub mod update;
 pub mod util;
 
 use crate::error::{CoreError, CoreResult};

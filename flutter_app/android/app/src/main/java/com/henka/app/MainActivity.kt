@@ -170,6 +170,7 @@ class MainActivity : FlutterFragmentActivity() {
             "shareFile" -> handleShareFile(call, result)
             "openFile" -> handleOpenFile(call, result)
             "openSavedUri" -> handleOpenSavedUri(call, result)
+            "openUrl" -> handleOpenUrl(call, result)
             "feedback" -> {
                 handleFeedback(
                     kind = call.argument<String>("kind").orEmpty(),
@@ -757,6 +758,30 @@ class MainActivity : FlutterFragmentActivity() {
             result.success(true)
         } catch (_: Throwable) {
             result.success(false)
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Opening vetted HTTPS links (update download / release notes) in the browser
+    // ---------------------------------------------------------------------------------------------
+
+    private fun handleOpenUrl(call: MethodCall, result: MethodChannel.Result) {
+        val raw = call.argument<String>("url").orEmpty().trim()
+        val uri = try {
+            Uri.parse(raw)
+        } catch (_: Throwable) {
+            null
+        }
+        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
+            result.error("INVALID_URL", "Only HTTPS links can be opened.", null)
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            result.success(true)
+        } catch (t: Throwable) {
+            result.error("NO_BROWSER", "No browser is available to open this link.", null)
         }
     }
 

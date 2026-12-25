@@ -84,7 +84,7 @@ void main() {
       expect(c.initialized, isTrue);
       expect(c.filesDir, h.platform.filesDir);
       expect(c.cacheDir, h.platform.cacheDir);
-      expect(c.coreVersion, 'henka-core/0.1.0');
+      expect(c.coreVersion, 'henka-core/0.2.0');
       expect(c.coreUnavailableReason, isEmpty);
       expect(c.settings.onlineEnabled, isFalse);
       expect(c.settings.themeMode, 'system');

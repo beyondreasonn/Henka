@@ -215,7 +215,7 @@ class _BatchScreenState extends State<BatchScreen> {
         outputFormat: format,
         outputLabel: target.outputLabel,
         outputExtension: target.outputExtension,
-        outputName: FormatCatalog.suggestedOutputName(item.picked.name, format, ext),
+        outputName: controller.suggestedOutputName(item.picked.name, format, ext),
         animated: d.animated,
         pages: d.pages,
         inputBytes: item.picked.size,

@@ -963,6 +963,55 @@ class SaveResult {
       );
 }
 
+/// Decision returned by the Rust update evaluator for a GitHub Releases feed.
+class UpdateInfo {
+  const UpdateInfo({
+    required this.status,
+    required this.currentVersion,
+    this.latestVersion,
+    this.latestTag,
+    required this.updateAvailable,
+    required this.releaseNotes,
+    this.releaseUrl,
+    this.downloadUrl,
+    this.downloadName,
+    this.checksumUrl,
+    this.apkSize,
+    this.publishedAt,
+    required this.message,
+  });
+
+  final String status;
+  final String currentVersion;
+  final String? latestVersion;
+  final String? latestTag;
+  final bool updateAvailable;
+  final String releaseNotes;
+  final String? releaseUrl;
+  final String? downloadUrl;
+  final String? downloadName;
+  final String? checksumUrl;
+  final int? apkSize;
+  final String? publishedAt;
+  final String message;
+
+  factory UpdateInfo.fromJson(Map<String, dynamic> json) => UpdateInfo(
+        status: (json['status'] ?? 'up_to_date').toString(),
+        currentVersion: (json['currentVersion'] ?? '').toString(),
+        latestVersion: json['latestVersion']?.toString(),
+        latestTag: json['latestTag']?.toString(),
+        updateAvailable: json['updateAvailable'] == true,
+        releaseNotes: (json['releaseNotes'] ?? '').toString(),
+        releaseUrl: json['releaseUrl']?.toString(),
+        downloadUrl: json['downloadUrl']?.toString(),
+        downloadName: json['downloadName']?.toString(),
+        checksumUrl: json['checksumUrl']?.toString(),
+        apkSize: json['apkSize'] == null ? null : _intValue(json['apkSize']),
+        publishedAt: json['publishedAt']?.toString(),
+        message: (json['message'] ?? '').toString(),
+      );
+}
+
 class InspectedFile {
   const InspectedFile({
     required this.picked,
@@ -999,7 +1048,7 @@ class FormatCatalog {
       key: 'image',
       title: 'Images',
       tagline: 'Photos & graphics',
-      blurb: 'JPG · PNG · WebP · BMP · GIF · TIFF · ICO · HEIC',
+      blurb: 'JPG · PNG · WebP · BMP · GIF · TIFF · ICO → PDF · HEIC input',
       pickerMimes: ['image/*'],
     ),
     CategoryInfo(
@@ -1218,48 +1267,11 @@ class FormatCatalog {
   static String categoryLabel(String key) =>
       categories.where((c) => c.key == key).map((c) => c.title).firstOrNull ?? 'Files';
 
-  /// Remove the last extension (and compound .tar.gz / .tar.bz2) to derive an output base name.
-  static String baseName(String name) {
-    final clean = name.split('/').last.split('\\').last;
-    final lower = clean.toLowerCase();
-    int cut;
-    if (lower.endsWith('.tar.gz')) {
-      cut = clean.length - 7;
-    } else if (lower.endsWith('.tar.bz2')) {
-      cut = clean.length - 8;
-    } else {
-      final dot = clean.lastIndexOf('.');
-      cut = dot > 0 ? dot : clean.length;
-    }
-    final base = clean.substring(0, cut).trim().replaceAll(RegExp(r'[.\s]+$'), '');
-    return base.isEmpty ? 'file' : base;
-  }
-
-  /// Keep local cache names free of spaces, path separators and non-ASCII surprises.
-  static String sanitizeFileName(String name, {String fallback = 'file'}) {
-    final leaf = name.split('/').last.split('\\').last;
-    final buffer = StringBuffer();
-    for (final rune in leaf.runes) {
-      final ch = String.fromCharCode(rune);
-      final allowed = RegExp(r'[A-Za-z0-9._-]').hasMatch(ch);
-      buffer.write(allowed ? ch : '_');
-    }
-    var cleaned = buffer.toString().replaceAll(RegExp(r'^[._\s]+|[._\s]+$'), '');
-    if (cleaned.length > 120) cleaned = cleaned.substring(cleaned.length - 120);
-    return cleaned.isEmpty ? fallback : cleaned;
-  }
-
-  static String suggestedOutputName(String inputName, String outputFormat, String extension) {
-    if (outputFormat == 'extract') {
-      return 'extracted_${sanitizeFileName(baseName(inputName))}';
-    }
-    final base = baseName(inputName);
-    final ext = extension.isNotEmpty ? extension : outputFormat;
-    return '$base.$ext';
-  }
+  // Output names, base names and cache filename sanitisation are derived by Rust
+  // (`RustCore.suggestedOutputNameSync` / `sanitizeFileNameSync` / `baseNameSync`).
 
   // Option helpers shared by the convert and batch screens.
-  static const List<String> imageResizeFormats = ['jpg', 'png', 'webp', 'bmp', 'tiff'];
+  static const List<String> imageResizeFormats = ['jpg', 'png', 'webp', 'bmp', 'tiff', 'pdf'];
   static const List<int> imageEdgeSteps = [2048, 1280, 800];
   static const List<String> audioBitrateFormats = ['mp3', 'm4a', 'opus'];
   static const List<int> audioBitrateSteps = [96, 128, 192, 256, 320];

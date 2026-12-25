@@ -124,7 +124,7 @@ class _ConvertScreenState extends State<ConvertScreen> {
   void _syncSuggestedName() {
     final target = _target;
     if (target == null) return;
-    _nameController.text = FormatCatalog.suggestedOutputName(widget.inspected.picked.name, target.outputFormat, target.outputExtension);
+    _nameController.text = _controller.suggestedOutputName(widget.inspected.picked.name, target.outputFormat, target.outputExtension);
   }
 
   bool _onlineAllowedFor(String? format) {
@@ -227,11 +227,11 @@ class _ConvertScreenState extends State<ConvertScreen> {
     final ext = _extension;
     var name = _nameController.text.trim().split('/').last.split('\\').last;
     if (target.outputFormat == 'extract') {
-      name = name.isEmpty ? FormatCatalog.suggestedOutputName(widget.inspected.picked.name, 'extract', '') : name;
+      name = name.isEmpty ? _controller.suggestedOutputName(widget.inspected.picked.name, 'extract', '') : name;
       if (name.length > 100) name = name.substring(0, 100);
       return name;
     }
-    if (name.isEmpty) name = FormatCatalog.suggestedOutputName(widget.inspected.picked.name, target.outputFormat, ext);
+    if (name.isEmpty) name = _controller.suggestedOutputName(widget.inspected.picked.name, target.outputFormat, ext);
     if (!name.toLowerCase().endsWith('.${ext.toLowerCase()}')) name = '$name.$ext';
     if (name.length > 110) name = '${name.substring(0, 110 - ext.length - 1)}.$ext';
     return name;
@@ -726,7 +726,8 @@ class _OptionsCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final format = target.outputFormat;
-    final isLossyImage = ['jpg', 'webp', 'avif'].contains(format) && !(settings.lossless ?? false);
+    final isLossyImage = (['jpg', 'webp', 'avif'].contains(format) || (format == 'pdf' && detected.category == 'image')) &&
+        !(settings.lossless ?? false);
     final showLossless = format == 'webp' || (detected.category == 'image' && format == 'png');
     final showPdfOptions = plan.engine == 'webview' && format == 'pdf';
     final showResize = detected.category == 'image' &&

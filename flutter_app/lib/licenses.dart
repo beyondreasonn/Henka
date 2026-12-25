@@ -6,7 +6,7 @@ void registerBundledLicenses() {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
       const ['Henka'],
-      'Henka 0.1.0\n\n'
+      'Henka 0.2.0\n\n'
       'Copyright 2026 The Henka Authors\n\n'
       'Licensed under the Apache License, Version 2.0 (the "License"); you may not use this '
       'file except in compliance with the License. You may obtain a copy of the License at\n\n'

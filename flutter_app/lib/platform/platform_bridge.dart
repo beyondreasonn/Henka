@@ -137,4 +137,10 @@ class PlatformBridge {
     final result = await _channel.invokeMethod<dynamic>('openSavedUri', {'uri': uri, 'mime': mime});
     return result == true;
   }
+
+  /// Opens an HTTPS link in the phone's browser. The host activity rejects non-HTTPS URLs.
+  Future<bool> openUrl(String url) async {
+    final result = await _channel.invokeMethod<dynamic>('openUrl', {'url': url});
+    return result == true;
+  }
 }

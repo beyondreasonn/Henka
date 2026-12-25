@@ -147,7 +147,7 @@ class _SplashScreenState extends State<_SplashScreen> with SingleTickerProviderS
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF322D27), HenkaColors.heroEnd, Color(0xFF080707)],
+              colors: [HenkaColors.heroStart, HenkaColors.heroEnd, Color(0xFF050D0C)],
               stops: [0.0, 0.55, 1.0],
             ),
           ),
@@ -188,20 +188,14 @@ class _SplashScreenState extends State<_SplashScreen> with SingleTickerProviderS
                                 borderRadius: BorderRadius.circular(32),
                                 border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
                               ),
-                              child: const HenkaMark(
-                                size: 76,
-                                background: Color(0xFFF5F1E8),
-                                foreground: HenkaColors.ink,
-                                accent: HenkaColors.persimmon,
-                                radius: 24,
-                              ),
+                              child: const HenkaMark(size: 76, radius: 24),
                             ),
                           ),
                         ),
                         const SizedBox(height: 26),
                         const Text(
                           'Henka',
-                          style: TextStyle(color: Color(0xFFF7F3EB), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -1.4, height: 1.05),
+                          style: TextStyle(color: Color(0xFFF2F8F6), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -1.4, height: 1.05),
                         ),
                         const SizedBox(height: 8),
                         Text(

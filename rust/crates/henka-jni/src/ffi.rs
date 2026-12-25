@@ -16,6 +16,7 @@ use henka_core::error::CoreError;
 use henka_core::model::{ConvertRequest, DetectedFile, PlanResult};
 use henka_core::planner::{self, PlanOptions};
 use henka_core::progress;
+use henka_core::{naming, store, update};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::ffi::{CStr, CString};
@@ -219,6 +220,96 @@ pub fn dispatch(method: &str, request_json: &str) -> Value {
                 Err(err) => core_fail(err),
             }
         }
+        "evaluateReleases" => {
+            let current = match required(&req, "currentVersion") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let result = match req.get("releases") {
+                Some(Value::Array(list)) => update::evaluate_releases(current, list),
+                Some(Value::String(text)) => update::evaluate_releases_json(current, text),
+                _ => return fail("INVALID_REQUEST", "Field 'releases' must be a JSON array or string."),
+            };
+            match result {
+                Ok(decision) => ok(serde_json::to_value(decision).unwrap_or_else(|_| json!({}))),
+                Err(err) => core_fail(err),
+            }
+        }
+        "suggestOutputName" => {
+            let input = match required(&req, "inputName") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let format = match required(&req, "outputFormat") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let extension = field(&req, "extension").unwrap_or("");
+            ok(json!({
+                "name": naming::suggested_output_name(input, format, extension)
+            }))
+        }
+        "sanitizeFileName" => {
+            let name = match required(&req, "name") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let fallback = field(&req, "fallback").filter(|s| !s.is_empty()).unwrap_or("file");
+            ok(json!({ "name": naming::sanitize_file_name(name, fallback) }))
+        }
+        "baseName" => {
+            let name = match required(&req, "name") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            ok(json!({ "baseName": naming::base_name(name) }))
+        }
+        "writeStore" => {
+            let (dir, name, text) = match (
+                required(&req, "dir"),
+                required(&req, "name"),
+                required(&req, "json"),
+            ) {
+                (Ok(d), Ok(n), Ok(t)) => (d, n, t),
+                (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => return e,
+            };
+            match store::write_store(dir, name, text) {
+                Ok(()) => ok(json!({ "written": true })),
+                Err(err) => core_fail(err),
+            }
+        }
+        "readStore" => {
+            let (dir, name) = match (required(&req, "dir"), required(&req, "name")) {
+                (Ok(d), Ok(n)) => (d, n),
+                (Err(e), _) | (_, Err(e)) => return e,
+            };
+            let max = req.get("maxBytes").and_then(Value::as_u64);
+            match store::read_store(dir, name, max) {
+                Ok(Some(text)) => ok(json!({ "found": true, "text": text })),
+                Ok(None) => ok(json!({ "found": false, "text": "" })),
+                Err(err) => core_fail(err),
+            }
+        }
+        "removeCachePath" => {
+            let (root, path) = match (required(&req, "root"), required(&req, "path")) {
+                (Ok(r), Ok(p)) => (r, p),
+                (Err(e), _) | (_, Err(e)) => return e,
+            };
+            match store::remove_within(root, path) {
+                Ok(removed) => ok(json!({ "removed": removed })),
+                Err(err) => core_fail(err),
+            }
+        }
+        "dirSize" => {
+            let path = match required(&req, "path") {
+                Ok(p) => p,
+                Err(e) => return e,
+            };
+            match store::dir_size(path) {
+                Ok(bytes) => ok(json!({ "bytes": bytes })),
+                Err(err) => core_fail(err),
+            }
+        }
         "cancel" => {
             if let Some(job_id) = field(&req, "jobId").filter(|s| !s.is_empty()) {
                 progress::cancel(job_id);
@@ -324,7 +415,61 @@ mod tests {
     fn version_envelope() {
         let value = dispatch("version", "{}");
         assert_eq!(value["ok"], true);
-        assert_eq!(value["data"]["core"], "henka-core/0.1.0");
+        assert_eq!(value["data"]["core"], "henka-core/0.2.0");
+    }
+
+    #[test]
+    fn assist_methods_work_through_ffi() {
+        let naming = dispatch(
+            "suggestOutputName",
+            r#"{"inputName":"holiday.JPG","outputFormat":"pdf","extension":"pdf"}"#,
+        );
+        assert_eq!(naming["ok"], true);
+        assert_eq!(naming["data"]["name"], "holiday.pdf");
+
+        let sanitized = dispatch("sanitizeFileName", r#"{"name":"../../my photo.png"}"#);
+        assert_eq!(sanitized["data"]["name"], "my_photo.png");
+
+        let releases = json!([
+            {
+                "tag_name": "v0.3.0",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/beyondreasonn/Henka/releases/tag/v0.3.0",
+                "body": "Notes",
+                "assets": [{
+                    "name": "Henka-0.3.0-arm64-release.apk",
+                    "browser_download_url": "https://github.com/beyondreasonn/Henka/releases/download/v0.3.0/Henka-0.3.0-arm64-release.apk",
+                    "size": 10
+                }]
+            }
+        ]);
+        let evaluated = dispatch(
+            "evaluateReleases",
+            &json!({"currentVersion": "0.2.0", "releases": releases}).to_string(),
+        );
+        assert_eq!(evaluated["ok"], true, "{evaluated}");
+        assert_eq!(evaluated["data"]["updateAvailable"], true);
+        assert_eq!(evaluated["data"]["latestVersion"], "0.3.0");
+
+        let store_dir = temp_path("store");
+        let dir_text = store_dir.to_string_lossy().to_string();
+        let written = dispatch(
+            "writeStore",
+            &json!({"dir": dir_text, "name": "settings", "json": "{\"themeMode\":\"dark\"}"}).to_string(),
+        );
+        assert_eq!(written["ok"], true, "{written}");
+        let read = dispatch("readStore", &json!({"dir": dir_text, "name": "settings"}).to_string());
+        assert_eq!(read["data"]["found"], true);
+        assert_eq!(read["data"]["text"], "{\"themeMode\":\"dark\"}");
+        let size = dispatch("dirSize", &json!({"path": dir_text}).to_string());
+        assert!(size["data"]["bytes"].as_u64().unwrap() > 0);
+        let removed = dispatch(
+            "removeCachePath",
+            &json!({"root": dir_text, "path": format!("{dir_text}/settings.json")}).to_string(),
+        );
+        assert_eq!(removed["data"]["removed"], true);
+        let _ = fs::remove_dir_all(&store_dir);
     }
 
     #[test]

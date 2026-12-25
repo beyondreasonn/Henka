@@ -8,6 +8,8 @@ flutter_app/.flutter-plugins-dependencies
 flutter_app/.packages
 flutter_app/.pub-cache/
 flutter_app/android/.gradle/
+flutter_app/android/.kotlin/
+flutter_app/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 flutter_app/android/app/release/
 flutter_app/android/local.properties
 flutter_app/android/key.properties

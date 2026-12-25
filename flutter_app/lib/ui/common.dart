@@ -134,10 +134,10 @@ class HenkaMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = background ?? scheme.primary;
-    final fg = foreground ?? scheme.onPrimary;
-    final accentColor = accent ?? (bg == scheme.primary ? scheme.secondary : HenkaColors.persimmon);
+    // Brand colours match the launcher icon in both light and dark themes.
+    final bg = background ?? HenkaColors.iconBackground;
+    final fg = foreground ?? HenkaColors.iconForeground;
+    final accentColor = accent ?? HenkaColors.iconAccent;
     final corner = radius ?? size * 0.3;
     return Container(
       width: size,

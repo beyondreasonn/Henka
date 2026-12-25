@@ -14,7 +14,7 @@ use image::imageops::{self, FilterType};
 use image::{ExtendedColorType, ImageEncoder, ImageReader};
 use serde_json::json;
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, Write};
 use std::path::Path;
 
 /// Refuse images whose decoded size would exhaust a phone's memory.
@@ -118,6 +118,61 @@ fn flatten_to_rgb(img: &image::DynamicImage, bg: [u8; 3]) -> image::RgbImage {
     out
 }
 
+/// Wrap a JPEG bitstream in a minimal single-page PDF (DCTDecode image XObject).
+fn build_image_pdf(jpeg: &[u8], width: u32, height: u32) -> Vec<u8> {
+    // 96 CSS pixels per inch -> 72 PDF points per inch.
+    let pw = (width as f64 * 0.75).max(1.0);
+    let ph = (height as f64 * 0.75).max(1.0);
+    let mut out: Vec<u8> = Vec::with_capacity(jpeg.len() + 1024);
+    out.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    let mut offsets: Vec<usize> = Vec::with_capacity(5);
+
+    offsets.push(out.len());
+    out.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+    offsets.push(out.len());
+    out.extend_from_slice(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+
+    offsets.push(out.len());
+    out.extend_from_slice(
+        format!(
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2} {ph:.2}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+        )
+        .as_bytes(),
+    );
+
+    offsets.push(out.len());
+    out.extend_from_slice(
+        format!(
+            "4 0 obj\n<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
+            jpeg.len()
+        )
+        .as_bytes(),
+    );
+    out.extend_from_slice(jpeg);
+    out.extend_from_slice(b"\nendstream\nendobj\n");
+
+    let content = format!("q\n{pw:.2} 0 0 {ph:.2} 0 0 cm\n/Im0 Do\nQ\n");
+    offsets.push(out.len());
+    out.extend_from_slice(format!("5 0 obj\n<< /Length {} >>\nstream\n", content.len()).as_bytes());
+    out.extend_from_slice(content.as_bytes());
+    out.extend_from_slice(b"endstream\nendobj\n");
+
+    let xref_pos = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1).as_bytes());
+    for offset in &offsets {
+        out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n",
+            offsets.len() + 1
+        )
+        .as_bytes(),
+    );
+    out
+}
+
 fn encode(
     img: &image::DynamicImage,
     output_format: &str,
@@ -132,15 +187,38 @@ fn encode(
     let mut reported_h = img.height();
 
     match output_format {
+        "pdf" => {
+            let rgb = flatten_to_rgb(&img, parse_hex_color(s.background.as_deref())?);
+            reported_w = rgb.width();
+            reported_h = rgb.height();
+            let mut jpeg: Vec<u8> = Vec::new();
+            JpegEncoder::new_with_quality(&mut jpeg, quality)
+                .encode_image(&rgb)
+                .map_err(|e| CoreError::new("ENCODE_FAILED", format!("JPEG encoding for PDF failed: {e}")))?;
+            let pdf = build_image_pdf(&jpeg, rgb.width(), rgb.height());
+            let mut file = File::create(temp_out).map_err(|e| CoreError::io("Cannot create PDF output", e))?;
+            file.write_all(&pdf)
+                .and_then(|_| file.flush())
+                .map_err(|e| CoreError::io("Cannot write PDF output", e))?;
+            warnings.push(format!(
+                "Image was placed on a single PDF page as JPEG (quality {quality}); text is not searchable."
+            ));
+        }
         "jpg" => {
             let rgb = flatten_to_rgb(&img, parse_hex_color(s.background.as_deref())?);
             reported_w = rgb.width();
             reported_h = rgb.height();
-            let file = File::create(temp_out).map_err(|e| CoreError::io("Cannot create JPEG output", e))?;
-            let mut encoder = JpegEncoder::new_with_quality(file, quality.clamp(1, 100));
-            encoder
+            // Encode into memory first, then write the finished JPEG with one buffered write.
+            // Letting the encoder write straight to an unbuffered File caused thousands of tiny
+            // write syscalls on Android storage; the pixels and quality are identical.
+            let mut jpeg: Vec<u8> = Vec::new();
+            JpegEncoder::new_with_quality(&mut jpeg, quality.clamp(1, 100))
                 .encode_image(&rgb)
                 .map_err(|e| CoreError::new("ENCODE_FAILED", format!("JPEG encoding failed: {e}")))?;
+            let mut file = File::create(temp_out).map_err(|e| CoreError::io("Cannot create JPEG output", e))?;
+            file.write_all(&jpeg)
+                .and_then(|_| file.flush())
+                .map_err(|e| CoreError::io("Cannot write JPEG output", e))?;
         }
         "png" => {
             let file = File::create(temp_out).map_err(|e| CoreError::io("Cannot create PNG output", e))?;
@@ -299,7 +377,7 @@ pub fn convert_image(
 ) -> CoreResult<ModuleOutcome> {
     let input = formats::normalize_id(&request.input_format);
     let output = formats::normalize_id(&request.output_format);
-    if formats::category(&input) != "image" || formats::category(&output) != "image" {
+    if formats::category(&input) != "image" || (formats::category(&output) != "image" && output != "pdf") {
         return Err(CoreError::unsupported("Image engine received a non-image conversion."));
     }
     let opts = PlanOptions {
@@ -404,11 +482,39 @@ pub fn convert_image(
     }
     progress(90, "Verifying output");
 
-    // Validate by reading the produced file back with the image crate.
+    // Validate by reading the produced file back.
     let bytes = std::fs::metadata(temp_out).map(|m| m.len()).unwrap_or(0);
     if bytes == 0 {
         let _ = std::fs::remove_file(temp_out);
         return Err(CoreError::new("VALIDATION_FAILED", "The image encoder produced an empty file."));
+    }
+    if output == "pdf" {
+        let data = std::fs::read(temp_out).unwrap_or_default();
+        if !data.starts_with(b"%PDF-1.") || !data.windows(5).any(|w| w == b"%%EOF") {
+            let _ = std::fs::remove_file(temp_out);
+            return Err(CoreError::new("VALIDATION_FAILED", "The PDF output could not be verified."));
+        }
+        warnings.push("EXIF metadata (including GPS) was not copied to the output; orientation was baked into the image.".into());
+        if input == "gif" {
+            warnings.push("Only the first frame of the GIF was placed in the PDF.".into());
+        }
+        let validation = format!("Output verified as PDF ({bytes} bytes, 1 page)");
+        return Ok(ModuleOutcome {
+            output_bytes: bytes,
+            warnings,
+            validation,
+            metadata: json!({
+                "inputWidth": w,
+                "inputHeight": h,
+                "outputWidth": out_w,
+                "outputHeight": out_h,
+                "targetWidth": out_w,
+                "targetHeight": out_h,
+                "orientationApplied": orientation != 1,
+                "quality": request.settings.quality.unwrap_or(88),
+                "pages": 1,
+            }),
+        });
     }
     let verify = ImageReader::open(temp_out)
         .map_err(|e| CoreError::io("Cannot reopen output", e))?
@@ -552,6 +658,22 @@ mod tests {
         assert_eq!(res.metadata["outputWidth"], 32);
         assert_eq!(res.metadata["outputHeight"], 16);
         assert!(res.warnings.iter().any(|w| w.contains("RGB PNG")));
+    }
+
+    #[test]
+    fn converts_png_to_single_page_pdf() {
+        let dir = temp_dir("pdf");
+        sample_png(&dir.join("in.png"));
+        let r = request(&dir, "png", "pdf");
+        let out = dir.join("out.pdf");
+        let res = convert_image(&r, &out, &|_, _| {}, &|| false).unwrap();
+        let data = std::fs::read(&out).unwrap();
+        assert!(data.starts_with(b"%PDF-1."));
+        assert!(data.windows(5).any(|w| w == b"%%EOF"));
+        assert!(data.windows(10).any(|w| w == b"/DCTDecode"));
+        assert!(res.validation.contains("PDF"));
+        assert_eq!(res.metadata["pages"], 1);
+        assert!(res.warnings.iter().any(|w| w.contains("PDF") || w.contains("single PDF")));
     }
 
     #[test]

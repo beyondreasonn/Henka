@@ -1,4 +1,4 @@
-# Henka 0.1.0 — Third-party notices
+# Henka 0.2.0 — Third-party notices
 
 Henka's own source code and bundled original sound cues are licensed as described in `LICENSE`
 (Apache-2.0) and `licenses/SOUNDS-LICENSE.md` (CC0-1.0). This file lists the third-party

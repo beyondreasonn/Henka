@@ -184,7 +184,23 @@ def verify_images(work: Path) -> int:
         expect_code=None,
     )
     expect(no_overwrite["success"] is False and no_overwrite["error"]["code"] == "OUTPUT_EXISTS", "overwrite guard failed")
-    return count
+
+    # Image -> single-page PDF (pure Rust): every still input family produces a valid PDF.
+    pdf_count = 0
+    for infmt, src in inputs.items():
+        dest = out_dir / f"{infmt}_to_pdf.pdf"
+        out = henka_json(
+            "convert", str(src), str(dest), "--from", infmt, "--to", "pdf",
+            "--name", src.name, "--settings", json.dumps({"quality": 88, "background": "#FFFFFF"}),
+        )
+        expect(out["success"] is True, f"image->pdf failed for {infmt}: {out.get('error')}")
+        data = dest.read_bytes()
+        expect(data.startswith(b"%PDF-1.") and data.rstrip().endswith(b"%%EOF"), f"{infmt}->pdf is not a PDF")
+        expect(b"/DCTDecode" in data and b"/Count 1" in data, f"{infmt}->pdf missing embedded JPEG or single page")
+        validation = henka_json("validate", str(dest), "pdf")
+        expect(validation["bytes"] > 0, f"pdf validation failed for {infmt}")
+        pdf_count += 1
+    return count, pdf_count
 
 
 def verify_documents(work: Path) -> int:
@@ -527,8 +543,8 @@ def main() -> int:
         verify_cli_and_planner(work)
         print("CLI detection/planning honesty checks: PASSED")
 
-        image_count = verify_images(work)
-        print(f"Rust image conversions: PASSED ({image_count}/49 matrix cells, WebP output lossless)")
+        image_count, pdf_count = verify_images(work)
+        print(f"Rust image conversions: PASSED ({image_count}/49 matrix cells, WebP output lossless, {pdf_count} image->PDF outputs verified)")
 
         doc_count = verify_documents(work)
         print(f"Rust document conversions: PASSED ({doc_count} checks; md/txt->HTML, prepare-html, CSV/TSV<->XLSX)")

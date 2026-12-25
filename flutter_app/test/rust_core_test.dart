@@ -57,9 +57,117 @@ void main() {
 
   test('version envelope reports core version and ABI', () {
     final version = core.versionSync();
-    expect(version['core'], 'henka-core/0.1.0');
-    expect(version['version'], '0.1.0');
+    expect(version['core'], 'henka-core/0.2.0');
+    expect(version['version'], '0.2.0');
     expect(version['abi'], 1);
+  });
+
+  test('naming helpers derive safe output names in Rust', () {
+    expect(core.baseNameSync('holiday.JPG'), 'holiday');
+    expect(core.baseNameSync('archive.tar.gz'), 'archive');
+    expect(core.baseNameSync('/cache/dir/../photo.final.png'), 'photo.final');
+    expect(core.sanitizeFileNameSync('../../my photo?.png'), 'my_photo_.png');
+    expect(core.sanitizeFileNameSync('...', fallback: 'fallback.bin'), 'fallback.bin');
+    expect(
+      core.suggestedOutputNameSync(inputName: 'holiday.JPG', outputFormat: 'pdf', extension: 'pdf'),
+      'holiday.pdf',
+    );
+    expect(
+      core.suggestedOutputNameSync(inputName: 'voice.m4a', outputFormat: 'extract', extension: ''),
+      'extracted_voice',
+    );
+  });
+
+  test('store, cache deletion and directory size are handled by Rust', () {
+    final dir = '${tmp.path}/store';
+    core.writeStoreSync(dir: dir, name: 'settings', json: '{"themeMode":"dark"}');
+    expect(core.readStoreSync(dir: dir, name: 'settings'), '{"themeMode":"dark"}');
+    expect(core.readStoreSync(dir: dir, name: 'missing'), isNull);
+    expect(() => core.writeStoreSync(dir: dir, name: 'bad', json: 'not json'), throwsA(isA<CoreException>()));
+    final cache = '${tmp.path}/cache/henka';
+    Directory('$cache/outputs/job').createSync(recursive: true);
+    final output = File('$cache/outputs/job/out.bin')..writeAsBytesSync(List.filled(64, 7));
+    expect(core.dirSizeSync(cache), 64);
+    expect(core.removeCachePathSync(root: cache, path: output.path), isTrue);
+    expect(output.existsSync(), isFalse);
+    expect(core.removeCachePathSync(root: cache, path: output.path), isFalse);
+    expect(() => core.removeCachePathSync(root: cache, path: '$cache/../outside.txt'), throwsA(isA<CoreException>()));
+    expect(() => core.removeCachePathSync(root: cache, path: cache), throwsA(isA<CoreException>()));
+  });
+
+  test('evaluateReleases picks the newest stable release and vets every link', () {
+    final decision = core.evaluateReleasesSync(currentVersion: '0.2.0', releases: [
+      {
+        'tag_name': 'v0.3.0',
+        'draft': false,
+        'prerelease': false,
+        'html_url': 'https://github.com/beyondreasonn/Henka/releases/tag/v0.3.0',
+        'body': 'Notes for 0.3.0',
+        'assets': [
+          {
+            'name': 'Henka-0.3.0-arm64-release.apk',
+            'browser_download_url': 'https://github.com/beyondreasonn/Henka/releases/download/v0.3.0/Henka-0.3.0-arm64-release.apk',
+            'size': 1234,
+          },
+          {
+            'name': 'Henka-0.3.0-arm64-release.apk.sha256',
+            'browser_download_url': 'https://github.com/beyondreasonn/Henka/releases/download/v0.3.0/Henka-0.3.0-arm64-release.apk.sha256',
+            'size': 80,
+          },
+          {
+            'name': 'evil.apk',
+            'browser_download_url': 'https://evil.example/evil.apk',
+            'size': 5,
+          },
+        ],
+      },
+      {'tag_name': 'v0.4.0', 'draft': true, 'prerelease': false, 'assets': []},
+      {'tag_name': 'v0.5.0', 'draft': false, 'prerelease': true, 'assets': []},
+      {'tag_name': 'v0.9.0-rc.1', 'draft': false, 'prerelease': false, 'assets': []},
+      {'tag_name': 'nightly', 'draft': false, 'prerelease': false, 'assets': []},
+      {'tag_name': 'v0.3.0'},
+    ]);
+    final info = UpdateInfo.fromJson(decision);
+    expect(info.updateAvailable, isTrue);
+    expect(info.latestVersion, '0.3.0');
+    expect(info.releaseNotes, 'Notes for 0.3.0');
+    expect(info.releaseUrl, 'https://github.com/beyondreasonn/Henka/releases/tag/v0.3.0');
+    expect(
+      info.downloadUrl,
+      'https://github.com/beyondreasonn/Henka/releases/download/v0.3.0/Henka-0.3.0-arm64-release.apk',
+    );
+    expect(info.downloadName, 'Henka-0.3.0-arm64-release.apk');
+    expect(info.checksumUrl, endsWith('.sha256'));
+    expect(info.apkSize, 1234);
+
+    // Same or older feeds report up to date.
+    final latest = core.evaluateReleasesSync(currentVersion: '0.2.0', releases: [
+      {'tag_name': 'v0.2.0', 'draft': false, 'prerelease': false, 'assets': []},
+      {'tag_name': 'v0.1.0', 'draft': false, 'prerelease': false, 'assets': []},
+      {'tag_name': 'v0.2.0-rc.1', 'draft': false, 'prerelease': true, 'assets': []},
+    ]);
+    final upToDate = UpdateInfo.fromJson(latest);
+    expect(upToDate.updateAvailable, isFalse);
+    expect(upToDate.latestVersion, '0.2.0');
+
+    // A release without an APK asset still points at the release page but offers no download.
+    final noApk = UpdateInfo.fromJson(core.evaluateReleasesSync(currentVersion: '0.2.0', releases: [
+      {
+        'tag_name': 'v0.3.0',
+        'html_url': 'https://evil.example/release',
+        'assets': [
+          {'name': 'Henka-0.3.0.apk', 'browser_download_url': 'https://evil.example/Henka.apk', 'size': 10},
+        ],
+      },
+    ]));
+    expect(noApk.updateAvailable, isTrue);
+    expect(noApk.downloadUrl, isNull);
+    expect(noApk.releaseUrl, 'https://github.com/beyondreasonn/Henka/releases/tag/v0.3.0');
+
+    final empty = UpdateInfo.fromJson(core.evaluateReleasesSync(currentVersion: '0.2.0', releases: []));
+    expect(empty.updateAvailable, isFalse);
+    expect(empty.status, 'up_to_date');
+    expect(empty.latestVersion, isNull);
   });
 
   test('detects every supported input family by content, not just extension', () async {
@@ -159,6 +267,12 @@ void main() {
     expect(plan('mp4', 'mp3').engine, 'media');
     expect(plan('gif', 'webp', animated: true).engine, 'media');
     expect(plan('animated.gif', 'jpg').supported, isFalse);
+    // Image to PDF is a pure-Rust single-page conversion; animated and HEIC inputs are refused.
+    expect(plan('png', 'pdf').supported, isTrue);
+    expect(plan('png', 'pdf').engine, 'rust');
+    expect(plan('jpg', 'pdf').engine, 'rust');
+    expect(plan('gif', 'pdf', animated: true).supported, isFalse);
+    expect(plan('heic', 'pdf').supported, isFalse);
 
     // Unsupported / out-of-scope conversions must carry an explanation and no engine.
     for (final pair in [
@@ -198,7 +312,8 @@ void main() {
   test('target enumeration matches planner and omits advertised-but-unverified formats', () {
     final pngTargets = core.targetsForSync(inputFormat: 'png', animated: false, lossless: false, pages: 1);
     final pngIds = pngTargets.map((t) => t.outputFormat).toSet();
-    expect(pngIds, containsAll(['jpg', 'png', 'webp', 'bmp', 'gif', 'tiff', 'ico']));
+    expect(pngIds, containsAll(['jpg', 'png', 'webp', 'bmp', 'gif', 'tiff', 'ico', 'pdf']));
+    expect(pngTargets.firstWhere((t) => t.outputFormat == 'pdf').engine, 'rust');
     expect(pngIds, isNot(contains('avif')));
     expect(pngIds, isNot(contains('mp3')));
 
@@ -215,6 +330,11 @@ void main() {
 
     final animIds = core.targetsForSync(inputFormat: 'gif', animated: true, lossless: false, pages: 1).map((t) => t.outputFormat).toSet();
     expect(animIds, {'gif', 'webp'});
+    expect(
+      core.targetsForSync(inputFormat: 'tiff', animated: false, lossless: false, pages: 2).map((t) => t.outputFormat),
+      isNot(contains('pdf')),
+      reason: 'multi-page TIFF to PDF is not supported',
+    );
 
     final zipIds = core.targetsForSync(inputFormat: 'zip', animated: false, lossless: false, pages: 1).map((t) => t.outputFormat).toSet();
     expect(zipIds, {'zip', 'tar', 'tgz'});
@@ -268,6 +388,29 @@ void main() {
       expect(webpOutcome.success, isTrue, reason: '${webpOutcome.error?.message}');
       final check = await core.detectAsync(path: webpOut, displayName: 'lossless.webp');
       expect(check.format, 'webp');
+    });
+
+    test('image to PDF embeds a JPEG on a single verified page', () async {
+      final outputPath = out('photo.pdf');
+      final outcome = await core.convertAsync(ffiRequest(
+        jobId: 'img-pdf',
+        inputPath: fixturePath('sample.png'),
+        outputPath: outputPath,
+        inputFormat: 'png',
+        outputFormat: 'pdf',
+        settings: {'quality': 88, 'background': '#FFFFFF'},
+      ));
+      expect(outcome.success, isTrue, reason: '${outcome.error?.code} ${outcome.error?.message}');
+      expect(outcome.outputFormat, 'pdf');
+      expect(outcome.validation, contains('PDF'));
+      final bytes = File(outputPath).readAsBytesSync();
+      final header = String.fromCharCodes(bytes.take(8));
+      expect(header.startsWith('%PDF-1.'), isTrue);
+      final text = String.fromCharCodes(bytes);
+      expect(text, contains('/DCTDecode'));
+      expect(text, contains('/Count 1'));
+      expect(text.trimRight(), endsWith('%%EOF'));
+      expect(outcome.warnings.any((w) => w.toLowerCase().contains('pdf')), isTrue);
     });
 
     test('dimension limits and background flattening are applied', () async {

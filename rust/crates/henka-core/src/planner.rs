@@ -102,6 +102,53 @@ fn plan_image(input: &str, output: &str, opts: &PlanOptions) -> PlanResult {
             "AVIF conversion is not enabled in this build: the selected pure-Rust image crate cannot decode AVIF, so AVIF inputs cannot be read and AVIF output cannot be verified. AVIF is detected for honesty only.".into(),
         );
     }
+    if output == "pdf" {
+        if input == "heic" {
+            return unsupported(
+                input,
+                output,
+                "image",
+                "HEIC/HEIF to PDF is not enabled in this build; convert to JPG or PNG first, then to PDF.".into(),
+            );
+        }
+        if !IMAGE_STILL_INPUTS.contains(&input) {
+            return unsupported(input, output, "image", format!("{} input is not enabled for image conversion.", formats::label(input)));
+        }
+        if opts.animated {
+            return unsupported(
+                input,
+                output,
+                "image",
+                "Animated images cannot be converted to PDF; choose a still image or convert to animated GIF/WebP.".into(),
+            );
+        }
+        if input == "tiff" && opts.pages > 1 {
+            return unsupported(
+                input,
+                output,
+                "image",
+                "Multi-page TIFF to PDF is not supported in this build; only single-page TIFF files can be converted.".into(),
+            );
+        }
+        let mut r = result(
+            true,
+            input,
+            output,
+            "image",
+            "rust",
+            "Converted on-device by Henka's Rust engine: the image is embedded on a single PDF page.",
+        );
+        r.limitations.push("The page is sized to the image at 96 DPI (converted to PDF points) with no margins.".into());
+        r.limitations.push("Image pixels are JPEG-compressed inside the PDF at the chosen quality (default 88).".into());
+        r.limitations.push("EXIF metadata, including GPS location, is not copied; orientation is applied first.".into());
+        if matches!(input, "png" | "gif" | "webp" | "bmp" | "tiff" | "ico") {
+            r.limitations.push("Transparency is flattened onto the chosen background colour (white by default).".into());
+        }
+        if input == "gif" {
+            r.limitations.push("Only the first frame of a GIF is placed in the PDF.".into());
+        }
+        return r;
+    }
     if !IMAGE_OUTPUTS.contains(&output) {
         return unsupported(
             input,
@@ -386,7 +433,7 @@ pub fn plan(input: &str, output: &str, opts: &PlanOptions) -> PlanResult {
 pub fn available_targets(input: &str, opts: &PlanOptions) -> Vec<PlanTarget> {
     let input = formats::normalize_id(input);
     let candidates: &[&str] = match formats::category(&input) {
-        "image" => IMAGE_OUTPUTS,
+        "image" => &["jpg", "png", "webp", "bmp", "gif", "tiff", "ico", "pdf"],
         "document" => &["pdf", "html", "txt", "csv", "xlsx"],
         "audio" => AUDIO_OUTPUTS,
         "video" => &["mp4", "webm", "mkv", "mp3", "m4a", "wav", "flac", "opus", "ogg"],
@@ -430,6 +477,13 @@ mod tests {
         assert!(!plan("png", "avif", &opts).supported);
         assert!(available_targets("avif", &opts).is_empty());
         assert!(!available_targets("png", &opts).iter().any(|t| t.output_format == "avif"));
+        // Still images can now be placed on a PDF page; animated images are refused.
+        let pdf = plan("png", "pdf", &opts);
+        assert!(pdf.supported);
+        assert_eq!(pdf.engine, "rust");
+        assert!(available_targets("png", &opts).iter().any(|t| t.output_format == "pdf"));
+        assert!(!plan("gif", "pdf", &PlanOptions { animated: true, ..Default::default() }).supported);
+        assert!(!plan("heic", "pdf", &opts).supported);
     }
 
     #[test]

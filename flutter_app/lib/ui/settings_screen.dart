@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app_info.dart';
 import '../core/online_client.dart';
+import '../core/update_service.dart';
 import '../models.dart';
 import '../state/app_controller.dart';
 import 'common.dart';
@@ -163,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Settings'),
-            Text('Version 0.1.0 · build 1', style: theme.textTheme.bodySmall?.copyWith(fontSize: 12)),
+            Text(kAppVersionLabel, style: theme.textTheme.bodySmall?.copyWith(fontSize: 12)),
           ],
         ),
       ),
@@ -302,6 +304,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          ListenableBuilder(
+            listenable: controller.updates,
+            builder: (context, _) => _UpdatesCard(controller: controller),
+          ),
+          const SizedBox(height: 14),
           _SettingsCard(
             icon: Icons.volume_up_outlined,
             title: 'Sound & haptics',
@@ -383,7 +390,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: 'Change the format, keep the file',
             child: Column(
               children: [
-                const _InfoRow(label: 'App version', value: '0.1.0 (build 1)'),
+                const _InfoRow(label: 'App version', value: kAppVersionWithBuild),
                 _InfoRow(label: 'Platform', value: info == null ? 'Android' : 'Android${info.sdkInt > 0 ? ' ${info.sdkInt}' : ''}'),
                 const _InfoRow(label: 'Privacy', value: 'On-device by default'),
                 const SizedBox(height: 8),
@@ -402,7 +409,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onPressed: () => showLicensePage(
                       context: context,
                       applicationName: 'Henka',
-                      applicationVersion: '0.1.0',
+                      applicationVersion: kAppVersion,
                       applicationIcon: const HenkaMark(size: 48, radius: 14),
                       applicationLegalese: 'Henka is licensed under Apache-2.0. Bundled sound cues are dedicated to the public domain under CC0-1.0. Third-party notices are included.',
                     ),
@@ -426,12 +433,239 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('Version 0.1.0', style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5)),
+                Text(kAppVersionShort, style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5)),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _UpdatesCard extends StatelessWidget {
+  const _UpdatesCard({required this.controller});
+  final AppController controller;
+
+  Future<void> _open(BuildContext context, String? url, String label) async {
+    if (url == null || url.isEmpty) return;
+    controller.feedback('tap');
+    try {
+      final ok = await controller.platform.openUrl(url);
+      if (!ok && context.mounted) showSnack(context, 'Could not open the $label link.');
+    } catch (_) {
+      if (context.mounted) showSnack(context, 'Could not open the $label link.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final updates = controller.updates;
+    final info = updates.info;
+    final Widget body;
+    switch (updates.status) {
+      case UpdateCheckStatus.idle:
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'See whether a newer version is available on GitHub Releases. Henka only checks when you ask, and never downloads or installs an update by itself.',
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, height: 1.42, color: scheme.onSurface),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  controller.feedback('tap');
+                  updates.check();
+                },
+                icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+                label: const Text('Check for updates'),
+              ),
+            ),
+          ],
+        );
+      case UpdateCheckStatus.checking:
+        body = Row(
+          children: [
+            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text('Checking GitHub Releases…', style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, color: scheme.onSurface)),
+            ),
+          ],
+        );
+      case UpdateCheckStatus.upToDate:
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.tertiaryContainer.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.check_circle_rounded, size: 20, color: scheme.onTertiaryContainer),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("You're up to date", style: theme.textTheme.titleSmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w800, color: scheme.onTertiaryContainer)),
+                        const SizedBox(height: 2),
+                        Text(
+                          info?.latestVersion == null
+                              ? 'Installed $kAppVersion · no stable releases published yet'
+                              : 'Installed $kAppVersion · latest release ${info!.latestVersion}',
+                          style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5, color: scheme.onTertiaryContainer),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () {
+                controller.feedback('tap');
+                updates.check();
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Check again'),
+            ),
+          ],
+        );
+      case UpdateCheckStatus.available:
+        final current = info?.currentVersion ?? kAppVersion;
+        final latest = info?.latestVersion ?? '';
+        final notes = (info?.releaseNotes ?? '').trim();
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.new_releases_outlined, size: 19, color: scheme.secondary),
+                      const SizedBox(width: 8),
+                      Text('Update available', style: theme.textTheme.titleSmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Installed $current · Available $latest',
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: scheme.onSurface),
+                  ),
+                  if (info?.apkSize != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '${info?.downloadName ?? 'APK'} · ${FormatCatalog.formatBytes(info!.apkSize!)}',
+                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text("What's new", style: theme.textTheme.titleSmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 5),
+            Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(maxHeight: 170),
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: SingleChildScrollView(
+                child: Text(
+                  notes.isEmpty ? 'See the release page on GitHub for details.' : notes,
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.8, height: 1.42, color: scheme.onSurface),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (info?.downloadUrl != null)
+                  FilledButton.icon(
+                    onPressed: () => _open(context, info?.downloadUrl, 'download'),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text('Download APK'),
+                  ),
+                if (info?.releaseUrl != null)
+                  OutlinedButton.icon(
+                    onPressed: () => _open(context, info?.releaseUrl, 'release page'),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                    label: const Text('Release page'),
+                  ),
+                if (info?.checksumUrl != null)
+                  TextButton.icon(
+                    onPressed: () => _open(context, info?.checksumUrl, 'checksum'),
+                    icon: const Icon(Icons.fingerprint_rounded, size: 17),
+                    label: const Text('SHA-256'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Links open in your browser. Henka never downloads or installs updates automatically; verify the SHA-256 before installing.',
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.2, height: 1.4),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () {
+                controller.feedback('tap');
+                updates.check();
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 17),
+              label: const Text('Check again'),
+            ),
+          ],
+        );
+      case UpdateCheckStatus.error:
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InfoBanner(
+              icon: Icons.cloud_off_rounded,
+              color: scheme.error,
+              text: updates.errorMessage ?? 'Could not check for updates right now.',
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () {
+                controller.feedback('tap');
+                updates.check();
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Try again'),
+            ),
+          ],
+        );
+    }
+    return _SettingsCard(
+      icon: Icons.system_update_alt_rounded,
+      title: 'Updates',
+      subtitle: 'Checks GitHub Releases · never installs automatically',
+      child: body,
     );
   }
 }

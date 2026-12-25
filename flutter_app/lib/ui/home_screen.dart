@@ -7,6 +7,7 @@ import '../models.dart';
 import '../state/app_controller.dart';
 import '../theme/henka_theme.dart';
 import 'batch_screen.dart';
+import '../app_info.dart';
 import 'common.dart';
 import 'convert_screen.dart';
 
@@ -158,7 +159,7 @@ class _HomeBody extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        HenkaMark(size: 44, background: scheme.primary, foreground: scheme.onPrimary, accent: scheme.secondary),
+                        const HenkaMark(size: 44),
                         const SizedBox(width: 11),
                         Expanded(
                           child: Column(
@@ -186,7 +187,7 @@ class _HomeBody extends StatelessWidget {
                                 decoration: BoxDecoration(color: coreReady ? HenkaColors.success : scheme.error, shape: BoxShape.circle),
                               ),
                               const SizedBox(width: 6),
-                              Text(coreReady ? '0.1.0 · Ready' : '0.1.0 · Setup needed', style: theme.textTheme.labelMedium?.copyWith(fontSize: 11.5)),
+                              Text(coreReady ? '$kAppVersion · Ready' : '$kAppVersion · Setup needed', style: theme.textTheme.labelMedium?.copyWith(fontSize: 11.5)),
                             ],
                           ),
                         ),
@@ -442,7 +443,7 @@ class _HeroPill extends StatelessWidget {
             Icon(icon, size: 12.5, color: Colors.white70),
             const SizedBox(width: 4),
           ],
-          Text(label, style: const TextStyle(color: Color(0xFFF7F3EB), fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Text(label, style: const TextStyle(color: Color(0xFFF2F8F6), fontSize: 11.5, fontWeight: FontWeight.w700)),
         ],
       ),
     );

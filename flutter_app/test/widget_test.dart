@@ -107,7 +107,7 @@ void main() {
 
       // Home.
       expect(find.text('henka'), findsOneWidget);
-      expect(find.text('0.1.0 · Ready'), findsOneWidget);
+      expect(find.text('0.2.0 · Ready'), findsOneWidget);
       expect(find.text('Convert by type'), findsOneWidget);
       expect(find.text('Supported pairs only'), findsOneWidget);
       await scrollTo(tester, HomeScreen, find.text('Images'));
@@ -134,13 +134,13 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.text('Privacy & storage'), findsOneWidget);
       expect(find.text('Online processing'), findsOneWidget);
-      expect(find.text('Version 0.1.0 · build 1'), findsOneWidget);
-      expect(find.text('0.1.0 (build 1)'), findsNothing, reason: 'About card is further down the lazy list');
+      expect(find.text('Version 0.2.0 · build 2'), findsOneWidget);
+      expect(find.text('0.2.0 (build 2)'), findsNothing, reason: 'About card is further down the lazy list');
       await scrollTo(tester, SettingsScreen, find.text('Purge temporary files'));
       expect(find.text('Purge temporary files'), findsOneWidget);
       expect(find.text('Enable online processing'), findsOneWidget);
       await scrollTo(tester, SettingsScreen, find.text('About Henka'));
-      expect(find.text('0.1.0 (build 1)'), findsOneWidget);
+      expect(find.text('0.2.0 (build 2)'), findsOneWidget);
       expect(find.text('On-device by default'), findsOneWidget);
       expect(find.text('Open-source licenses'), findsOneWidget);
 
@@ -182,7 +182,7 @@ void main() {
       addTearDown(h.dispose);
       await pumpApp(tester, harness: h);
       expect(find.text('Converter unavailable'), findsOneWidget);
-      expect(find.text('0.1.0 · Ready'), findsNothing);
+      expect(find.text('0.2.0 · Ready'), findsNothing);
       expect(h.controller.coreUnavailableReason, isNotEmpty);
       expect(tester.takeException(), isNull);
     });

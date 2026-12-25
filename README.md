@@ -6,7 +6,8 @@ Henka is a private, offline-first file converter for Android. Pick a file, choos
 
 ## What it does
 
-- **Images** — JPG, PNG, WebP, BMP, GIF, TIFF, ICO; HEIC input; resize long edge; lossless WebP.
+- **Images** — JPG, PNG, WebP, BMP, GIF, TIFF, ICO and HEIC input; resize long edge; lossless WebP.
+- **Image → PDF** — place a JPG, PNG, WebP, BMP, GIF, TIFF or ICO image on a single PDF page, JPEG-embedded at your chosen quality (default 88), transparency flattened on white, EXIF orientation applied. Animated images, HEIC and multi-page TIFF inputs are declined with a clear reason.
 - **Audio** — MP3, M4A, WAV, FLAC, OGG, Opus; bitrate control.
 - **Video** — MP4, MKV, MOV, WebM, AVI, 3GP and more; resolution presets or audio extraction.
 - **Documents** — Markdown, HTML, TXT, CSV, XLSX/XLS; print-friendly PDF output.
@@ -18,8 +19,10 @@ Also included:
 - **Batch** — apply one target and shared options to several files in a queue.
 - **Queue controls** — pause, resume, retry, cancel and reorder; interrupted jobs are recovered after a restart.
 - **History** — search, filter and sort finished conversions; see before/after sizes and re-save outputs.
-- **Material light and dark themes**, with optional original sound cues and haptics that respect silent mode.
-- **No network by default.** Online mode is opt-in, HTTPS-only, and points at a server you run yourself.
+- **Check for updates** — Settings → Updates compares the installed version with public GitHub Releases in the Rust core, shows release notes, and opens the official HTTPS APK or SHA-256 link in your browser. Henka never downloads or installs an update by itself.
+- **Rust-first core** — conversion engines, PDF building, output naming, JSON persistence, cache accounting and update evaluation live in Rust; Dart and Kotlin handle UI and platform glue.
+- **Teal & coral light and dark themes**, with optional original sound cues and haptics that respect silent mode.
+- **No network by default.** Online mode is opt-in, HTTPS-only, and points at a server you run yourself. Update checks run only when you tap the button.
 
 ## Install
 
@@ -35,10 +38,11 @@ Henka stages a file in its private app cache only while converting it, keeps the
 
 ## Known limitations
 
-- On-device runtime testing on a physical phone or emulator was not possible in the build environment; see the development report for what is verified.
-- PDF is view-only (save, share, open); it is not converted to other formats. DOCX/PPTX and AVIF conversions are disabled.
+- On-device runtime testing on a physical phone or emulator was not possible in the build environment; all results come from host tests, host conversion checks and static APK inspection. See the v0.2.0 development report for exactly what is verified.
+- Image → PDF is single-page and raster-only (embedded JPEG, no searchable text); documentation PDF output is print-ready but Henka does not convert PDFs to other formats. DOCX/PPTX and AVIF conversions are disabled.
 - Some conversions depend on the Android version and the codecs available on the device.
 - The optional online mode requires your own HTTPS server and is not needed for normal use.
+- The release APK is signed with the Android debug key for sideloading and is not ready for Play Store submission.
 
 ## Build from source
 

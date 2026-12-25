@@ -192,6 +192,65 @@ class RustCore {
   Map<String, dynamic> mediaArgumentsSync(Map<String, dynamic> request) =>
       _callSync('mediaArguments', request);
 
+  Map<String, dynamic> evaluateReleasesSync({
+    required String currentVersion,
+    required List<dynamic> releases,
+  }) =>
+      _callSync('evaluateReleases', {
+        'currentVersion': currentVersion,
+        'releases': releases,
+      });
+
+  String suggestedOutputNameSync({
+    required String inputName,
+    required String outputFormat,
+    String extension = '',
+  }) {
+    final data = _callSync('suggestOutputName', {
+      'inputName': inputName,
+      'outputFormat': outputFormat,
+      'extension': extension,
+    });
+    return (data['name'] ?? '').toString();
+  }
+
+  String sanitizeFileNameSync(String name, {String fallback = 'file'}) {
+    final data = _callSync('sanitizeFileName', {'name': name, 'fallback': fallback});
+    return (data['name'] ?? fallback).toString();
+  }
+
+  String baseNameSync(String name) {
+    final data = _callSync('baseName', {'name': name});
+    return (data['baseName'] ?? 'file').toString();
+  }
+
+  /// Atomically persists a validated JSON document in [dir] as `<name>.json`.
+  void writeStoreSync({required String dir, required String name, required String json}) {
+    _callSync('writeStore', {'dir': dir, 'name': name, 'json': json});
+  }
+
+  /// Reads `<dir>/<name>.json`, returning null when the file is absent or unreadable.
+  String? readStoreSync({required String dir, required String name, int? maxBytes}) {
+    final data = _callSync('readStore', {
+      'dir': dir,
+      'name': name,
+      'maxBytes': ?maxBytes,
+    });
+    if (data['found'] != true) return null;
+    return (data['text'] ?? '').toString();
+  }
+
+  /// Removes a file or directory strictly inside [root]. Returns true when something was removed.
+  bool removeCachePathSync({required String root, required String path}) {
+    final data = _callSync('removeCachePath', {'root': root, 'path': path});
+    return data['removed'] == true;
+  }
+
+  int dirSizeSync(String path) {
+    final data = _callSync('dirSize', {'path': path});
+    return (data['bytes'] as num?)?.toInt() ?? 0;
+  }
+
   Map<String, dynamic> listArchiveSync({
     required String path,
     required String displayName,

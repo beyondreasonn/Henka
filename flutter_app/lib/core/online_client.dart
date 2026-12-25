@@ -154,7 +154,7 @@ class OnlineClient {
     final client = HttpClient()
       ..connectionTimeout = connectTimeout
       ..idleTimeout = const Duration(seconds: 30)
-      ..userAgent = 'Henka/0.1.0 (Android; Flutter)';
+      ..userAgent = 'Henka/0.2.0 (Android; Flutter)';
     HttpClientRequest? request;
     var totalReceived = 0;
 

@@ -6,34 +6,39 @@ import 'package:material_ui/material_ui.dart';
 /// file-category colours and conversion status stay meaningful. Both themes are built once
 /// and cached, which keeps theme switching free of `ThemeData` reconstruction.
 class HenkaColors {
+  // Brand icon colours: the launcher PNGs and in-app HenkaMark use these exact values.
+  static const iconBackground = Color(0xFF0E5C54);
+  static const iconForeground = Color(0xFFFFFFFF);
+  static const iconAccent = Color(0xFFE87845);
+
   // Accent + status colours shared by both themes.
-  static const persimmon = Color(0xFFEE5A2C);
+  static const persimmon = Color(0xFFD9683A);
   static const vermilion = persimmon;
-  static const success = Color(0xFF1E7A55);
-  static const warning = Color(0xFFB25A12);
+  static const success = Color(0xFF1F7A58);
+  static const warning = Color(0xFFA85A12);
   static const danger = Color(0xFFBA1A1A);
 
-  // Light palette.
-  static const paper = Color(0xFFF4F1EA);
-  static const paperCard = Color(0xFFFFFEFA);
-  static const ink = Color(0xFF161513);
-  static const inkMuted = Color(0xFF65625B);
-  static const line = Color(0xFFE2DDD2);
-  static const matcha = ink;
-  static const matchaBright = Color(0xFF34312C);
-  static const matchaDark = Color(0xFF0D0C0B);
+  // Light palette: fresh porcelains with a deep teal core.
+  static const paper = Color(0xFFF3F7F5);
+  static const paperCard = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF10201D);
+  static const inkMuted = Color(0xFF5B6B66);
+  static const line = Color(0xFFDCE5E1);
+  static const matcha = Color(0xFF0E5C54);
+  static const matchaBright = Color(0xFF1B7A70);
+  static const matchaDark = Color(0xFF083B36);
 
-  // Dark palette.
-  static const darkBg = Color(0xFF0B0B0C);
-  static const darkCard = Color(0xFF141416);
-  static const darkLine = Color(0xFF2B2A2D);
+  // Dark palette: deep green-black with mint and warm coral accents.
+  static const darkBg = Color(0xFF0B1514);
+  static const darkCard = Color(0xFF12201E);
+  static const darkLine = Color(0xFF223532);
 
-  // Hero gradient (dark in both themes, like a printed card).
-  static const heroStart = Color(0xFF272420);
-  static const heroEnd = Color(0xFF0E0D0C);
-  static const darkHeroStart = Color(0xFF2C2824);
-  static const darkHeroEnd = Color(0xFF100F0E);
-  static const heroGlow = Color(0xFFFF6A3D);
+  // Hero / splash gradient (teal evening in both themes).
+  static const heroStart = Color(0xFF174841);
+  static const heroEnd = Color(0xFF081311);
+  static const darkHeroStart = Color(0xFF1A4F47);
+  static const darkHeroEnd = Color(0xFF091614);
+  static const heroGlow = Color(0xFFF08A5D);
 }
 
 class HenkaTheme {
@@ -49,18 +54,18 @@ class HenkaTheme {
   static ThemeData _light() {
     const scheme = ColorScheme(
       brightness: Brightness.light,
-      primary: HenkaColors.ink,
+      primary: HenkaColors.iconBackground,
       onPrimary: Colors.white,
-      primaryContainer: Color(0xFFFCE2D8),
-      onPrimaryContainer: Color(0xFF571A06),
+      primaryContainer: Color(0xFFCDEBE4),
+      onPrimaryContainer: Color(0xFF032B26),
       secondary: HenkaColors.persimmon,
       onSecondary: Colors.white,
-      secondaryContainer: Color(0xFFFFE5DB),
-      onSecondaryContainer: Color(0xFF521605),
-      tertiary: Color(0xFF0E6C5B),
+      secondaryContainer: Color(0xFFFFE2D4),
+      onSecondaryContainer: Color(0xFF4A1704),
+      tertiary: Color(0xFF1F6F86),
       onTertiary: Colors.white,
-      tertiaryContainer: Color(0xFFCBE9E1),
-      onTertiaryContainer: Color(0xFF03342B),
+      tertiaryContainer: Color(0xFFCBE9F2),
+      onTertiaryContainer: Color(0xFF042F3A),
       error: HenkaColors.danger,
       onError: Colors.white,
       errorContainer: Color(0xFFFFDAD6),
@@ -68,18 +73,18 @@ class HenkaTheme {
       surface: HenkaColors.paper,
       onSurface: HenkaColors.ink,
       surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: Color(0xFFFAF8F2),
-      surfaceContainer: Color(0xFFF0EDE5),
-      surfaceContainerHigh: Color(0xFFEAE6DC),
-      surfaceContainerHighest: Color(0xFFE3DED3),
+      surfaceContainerLow: Color(0xFFFAFCFB),
+      surfaceContainer: Color(0xFFEEF3F1),
+      surfaceContainerHigh: Color(0xFFE6EEEB),
+      surfaceContainerHighest: Color(0xFFDDE6E3),
       onSurfaceVariant: HenkaColors.inkMuted,
-      outline: Color(0xFFB9B4A9),
+      outline: Color(0xFFB2C2BC),
       outlineVariant: HenkaColors.line,
-      shadow: Color(0x1F1A1612),
-      scrim: Color(0x99120F0C),
-      inverseSurface: Color(0xFF2F2E2B),
-      onInverseSurface: Color(0xFFF6F2EA),
-      inversePrimary: Color(0xFFD6D1C7),
+      shadow: Color(0x1F0E201D),
+      scrim: Color(0x99101C1A),
+      inverseSurface: Color(0xFF26332F),
+      onInverseSurface: Color(0xFFF0F5F3),
+      inversePrimary: Color(0xFF8DD3C5),
     );
     return _base(scheme, HenkaColors.paper, HenkaColors.paperCard, HenkaColors.line);
   }
@@ -87,37 +92,37 @@ class HenkaTheme {
   static ThemeData _dark() {
     const scheme = ColorScheme(
       brightness: Brightness.dark,
-      primary: Color(0xFFF5F1E8),
-      onPrimary: Color(0xFF1A1917),
-      primaryContainer: Color(0xFF2C2A26),
-      onPrimaryContainer: Color(0xFFF5F1E8),
-      secondary: Color(0xFFFF7D55),
-      onSecondary: Color(0xFF3F0F00),
-      secondaryContainer: Color(0xFF4C1E10),
-      onSecondaryContainer: Color(0xFFFFD9CC),
-      tertiary: Color(0xFF7FD7C4),
-      onTertiary: Color(0xFF00382E),
-      tertiaryContainer: Color(0xFF0D4C40),
-      onTertiaryContainer: Color(0xFFA7F2E3),
+      primary: Color(0xFF8DD3C5),
+      onPrimary: Color(0xFF062722),
+      primaryContainer: Color(0xFF1B3B35),
+      onPrimaryContainer: Color(0xFFCDEBE4),
+      secondary: Color(0xFFFF9A6C),
+      onSecondary: Color(0xFF4A1704),
+      secondaryContainer: Color(0xFF4A2418),
+      onSecondaryContainer: Color(0xFFFFDBCB),
+      tertiary: Color(0xFF7FC8DC),
+      onTertiary: Color(0xFF042F3A),
+      tertiaryContainer: Color(0xFF1A404A),
+      onTertiaryContainer: Color(0xFFCBE9F2),
       error: Color(0xFFFFB4AB),
       onError: Color(0xFF690005),
       errorContainer: Color(0xFF93000A),
       onErrorContainer: Color(0xFFFFDAD6),
       surface: HenkaColors.darkBg,
-      onSurface: Color(0xFFF4F0E8),
-      surfaceContainerLowest: Color(0xFF08080A),
-      surfaceContainerLow: Color(0xFF151517),
-      surfaceContainer: Color(0xFF1B1B1E),
-      surfaceContainerHigh: Color(0xFF242427),
-      surfaceContainerHighest: Color(0xFF2D2D31),
-      onSurfaceVariant: Color(0xFFACA79E),
-      outline: Color(0xFF78736B),
+      onSurface: Color(0xFFECF4F1),
+      surfaceContainerLowest: Color(0xFF07100F),
+      surfaceContainerLow: Color(0xFF0F1B19),
+      surfaceContainer: Color(0xFF152321),
+      surfaceContainerHigh: Color(0xFF1C2C29),
+      surfaceContainerHighest: Color(0xFF233633),
+      onSurfaceVariant: Color(0xFFA6B9B3),
+      outline: Color(0xFF6E837D),
       outlineVariant: HenkaColors.darkLine,
       shadow: Color(0x99000000),
       scrim: Color(0xCC000000),
-      inverseSurface: Color(0xFFF4F0E8),
-      onInverseSurface: Color(0xFF1A1917),
-      inversePrimary: Color(0xFF1C1B19),
+      inverseSurface: Color(0xFFECF4F1),
+      onInverseSurface: Color(0xFF10201D),
+      inversePrimary: Color(0xFF0E5C54),
     );
     return _base(scheme, HenkaColors.darkBg, HenkaColors.darkCard, HenkaColors.darkLine);
   }
@@ -275,7 +280,7 @@ class HenkaTheme {
       dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? const Color(0xFFF4F0E8) : HenkaColors.ink,
+        backgroundColor: isDark ? const Color(0xFFECF4F1) : HenkaColors.ink,
         contentTextStyle: TextStyle(color: isDark ? HenkaColors.ink : Colors.white, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -303,7 +308,7 @@ class HenkaTheme {
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
       tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(color: isDark ? const Color(0xFFF4F0E8) : HenkaColors.ink, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: isDark ? const Color(0xFFECF4F1) : HenkaColors.ink, borderRadius: BorderRadius.circular(10)),
         textStyle: TextStyle(color: isDark ? HenkaColors.ink : Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
       ),
     );

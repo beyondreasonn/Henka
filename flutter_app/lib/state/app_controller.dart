@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../core/online_client.dart';
 import '../core/rust_core.dart';
+import '../core/update_service.dart';
 import '../models.dart';
 import '../platform/feedback.dart';
 import '../platform/platform_bridge.dart';
@@ -59,6 +60,7 @@ class AppController extends ChangeNotifier {
     PlatformBridge? platform,
     OnlineClientBuilder? onlineClientBuilder,
     this.allowInsecureLoopback = false,
+    UpdateService? updateService,
   })  : core = core ?? RustCore(),
         platform = platform ?? PlatformBridge(),
         _onlineClientBuilder = onlineClientBuilder ??
@@ -68,9 +70,11 @@ class AppController extends ChangeNotifier {
                   allowInsecureLoopback: allowInsecureLoopback,
                 )) {
     feedbackService = FeedbackService(this.platform);
+    updates = updateService ?? UpdateService(core: this.core);
   }
 
   late final FeedbackService feedbackService;
+  late final UpdateService updates;
   final RustCore core;
   final PlatformBridge platform;
   final OnlineClientBuilder _onlineClientBuilder;
@@ -233,9 +237,10 @@ class AppController extends ChangeNotifier {
   Map<String, dynamic>? _readJsonSync(String name) {
     if (_henkaFiles.isEmpty) return null;
     try {
-      final file = File('$_henkaFiles/$name.json');
-      if (!file.existsSync()) return null;
-      final decoded = jsonDecode(file.readAsStringSync());
+      // Rust validates the store name, enforces a size cap and reads the app-private file.
+      final text = core.readStoreSync(dir: _henkaFiles, name: name);
+      if (text == null) return null;
+      final decoded = jsonDecode(text);
       if (decoded is Map) return Map<String, dynamic>.from(decoded);
     } catch (_) {}
     return null;
@@ -244,18 +249,23 @@ class AppController extends ChangeNotifier {
   void _writeJsonSync(String name, Object value) {
     if (_henkaFiles.isEmpty) return;
     try {
-      final dir = Directory(_henkaFiles);
-      if (!dir.existsSync()) dir.createSync(recursive: true);
-      final file = File('${dir.path}/$name.json');
-      final tmp = File('${file.path}.tmp');
-      tmp.writeAsStringSync(jsonEncode(value), flush: true);
-      // rename(2) replaces an existing target atomically on Android/Linux, so there is no
-      // window where the persisted file is missing and one fewer syscall per save.
-      tmp.renameSync(file.path);
+      // Rust validates the JSON, writes a sibling temp file, flushes and renames atomically.
+      core.writeStoreSync(dir: _henkaFiles, name: name, json: jsonEncode(value));
     } catch (_) {
       // Persistence is best-effort; a full disk must not crash an active conversion.
     }
   }
+
+  /// Derives a friendly output name using the Rust naming rules.
+  String suggestedOutputName(String inputName, String outputFormat, String extension) =>
+      core.suggestedOutputNameSync(inputName: inputName, outputFormat: outputFormat, extension: extension);
+
+  /// Sanitises a cache filename using the Rust naming rules.
+  String sanitizeFileName(String name, {String fallback = 'file'}) =>
+      core.sanitizeFileNameSync(name, fallback: fallback);
+
+  /// Removes a filename extension using the Rust naming rules.
+  String baseName(String name) => core.baseNameSync(name);
 
   List<ConvertJob> _loadQueue() {
     final raw = _readJsonSync('queue');
@@ -696,7 +706,7 @@ class AppController extends ChangeNotifier {
       outputPath = '$outputDir/extracted';
     } else {
       final fallbackExt = plan.outputExtension.isNotEmpty ? plan.outputExtension : job.outputFormat;
-      outputPath = '$outputDir/${FormatCatalog.sanitizeFileName(job.outputName, fallback: 'output.$fallbackExt')}';
+      outputPath = '$outputDir/${sanitizeFileName(job.outputName, fallback: 'output.$fallbackExt')}';
     }
     final request = _convertRequest(job, inputPath, outputPath);
     _setStage(job, 4, 'Starting');
@@ -894,7 +904,7 @@ class AppController extends ChangeNotifier {
     }
     final outputDir = _outputDirFor(job);
     final ext = plan.outputExtension.isNotEmpty ? plan.outputExtension : job.outputFormat;
-    final outputPath = '$outputDir/${FormatCatalog.sanitizeFileName(job.outputName, fallback: 'output.$ext')}';
+    final outputPath = '$outputDir/${sanitizeFileName(job.outputName, fallback: 'output.$ext')}';
     final signal = CancellationSignal();
     _onlineSignals[job.id] = signal;
     if (_cancelRequested.contains(job.id)) signal.cancel();
@@ -1274,35 +1284,21 @@ class AppController extends ChangeNotifier {
     _notify();
   }
 
-  /// Deletes only paths inside Henka's own cache directory. Everything else is refused.
+  /// Deletes only paths strictly inside Henka's own cache directory. Rust validates containment,
+  /// refuses `..`, and never follows symlinks.
   void _deleteLocalPath(String? path) {
     if (path == null || path.isEmpty) return;
-    final cacheRoot = _henkaCache;
-    if (cacheRoot.length < 8 || !path.startsWith('$cacheRoot/')) return;
     try {
-      final type = FileSystemEntity.typeSync(path, followLinks: false);
-      if (type == FileSystemEntityType.directory) {
-        Directory(path).deleteSync(recursive: true);
-      } else if (type == FileSystemEntityType.file) {
-        File(path).deleteSync();
-      }
+      core.removeCachePathSync(root: _henkaCache, path: path);
     } catch (_) {}
   }
 
   int _directorySize(String path) {
-    var total = 0;
     try {
-      final dir = Directory(path);
-      if (!dir.existsSync()) return 0;
-      for (final entity in dir.listSync(recursive: true, followLinks: false)) {
-        if (entity is File) {
-          try {
-            total += entity.lengthSync();
-          } catch (_) {}
-        }
-      }
-    } catch (_) {}
-    return total;
+      return core.dirSizeSync(path);
+    } catch (_) {
+      return 0;
+    }
   }
 
   @override
